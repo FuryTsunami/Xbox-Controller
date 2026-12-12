@@ -1,0 +1,30 @@
+name: Build Android APK
+on: [workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: npx --yes create-expo-app@latest padapp --template blank --yes
+      - run: cp App.js controller.js padapp/
+      - working-directory: padapp
+        run: |
+          npx expo install react-native-webview expo-sensors expo-screen-orientation expo-keep-awake expo-build-properties
+          node -e '
+          const fs=require("fs"), j=JSON.parse(fs.readFileSync("app.json"));
+          j.expo.name="Phone Controller";
+          j.expo.orientation="default";
+          j.expo.android={...j.expo.android, package:"com.phonecontroller.app"};
+          j.expo.plugins=(j.expo.plugins||[]).filter(p=>[].concat(p)[0]!=="expo-build-properties");
+          j.expo.plugins.push(["expo-build-properties",{android:{usesCleartextTraffic:true}}]);
+          fs.writeFileSync("app.json",JSON.stringify(j,null,2));'
+          npx expo prebuild -p android
+          cd android && ./gradlew assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneController-apk
+          path: padapp/android/app/build/outputs/apk/release/app-release.apk
