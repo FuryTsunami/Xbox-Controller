@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, BackHandler } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { DeviceMotion } from 'expo-sensors';
 import * as ScreenOrientation from 'expo-screen-orientation';
@@ -13,7 +13,17 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const web = useRef(null);
   const ws = useRef(null);
+  const [type, setType] = useState('classic');
   useKeepAwake();
+
+  useEffect(() => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!play) return false;
+      setPlay(false); setReady(false);
+      return true;
+    });
+    return () => back.remove();
+  }, [play]);
 
   useEffect(() => {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE_RIGHT).catch(() => {});
@@ -49,7 +59,7 @@ export default function App() {
   if (play) {
     return (
       <View style={styles.full}>
-        <WebView ref={web} source={{ html }} originWhitelist={['*']} scrollEnabled={false}
+        <WebView ref={web} source={{ html: html[type] }} originWhitelist={['*']} scrollEnabled={false}
           onLoadEnd={() => setReady(true)}
           onMessage={(e) => ws.current?.readyState === 1 && ws.current.send(e.nativeEvent.data)} />
       </View>
@@ -61,6 +71,13 @@ export default function App() {
         value={ip} onChangeText={setIp} keyboardType="numbers-and-punctuation" />
       <TextInput style={styles.input} placeholder="PIN" placeholderTextColor="#999"
         value={pin} onChangeText={setPin} keyboardType="number-pad" />
+      <View style={styles.row}>
+        {[['classic', 'Classic'], ['big', 'Big buttons']].map(([id, name]) => (
+          <Pressable key={id} style={[styles.choice, type === id && styles.picked]} onPress={() => setType(id)}>
+            <Text style={styles.label}>{name}</Text>
+          </Pressable>
+        ))}
+      </View>
       <Pressable style={styles.button} onPress={() => ip && pin && setPlay(true)}>
         <Text style={styles.label}>Connect</Text>
       </Pressable>
@@ -73,5 +90,8 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', gap: 14 },
   input: { width: 260, padding: 14, borderRadius: 10, backgroundColor: '#14161a', color: '#fff', fontSize: 18 },
   button: { width: 260, padding: 14, borderRadius: 10, backgroundColor: '#107c10', alignItems: 'center' },
+  row: { flexDirection: 'row', gap: 10 },
+  choice: { width: 125, padding: 12, borderRadius: 10, backgroundColor: '#14161a', alignItems: 'center', borderWidth: 2, borderColor: '#14161a' },
+  picked: { borderColor: '#d7263d' },
   label: { color: '#fff', fontSize: 18, fontWeight: '700' },
 });
