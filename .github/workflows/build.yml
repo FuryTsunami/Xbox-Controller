@@ -1,0 +1,20 @@
+
+name: Build Windows exe
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install aiohttp cryptography pyinstaller
+      # unpack vgamepad by hand: its installer would open a driver window and stall the build
+      - shell: bash
+        run: |
+          url=$(curl -s https://pypi.org/pypi/vgamepad/0.1.0/json | python -c "import json,sys;print([u['url'] for u in json.load(sys.stdin)['urls'] if u['packagetype']=='sdist'][0])")
+          curl -sL "$url" | tar xz
+          cp -r vgamepad-0.1.0/vgamepad .
+      - run: pyinstaller --onefile --windowed --name PhoneController --add-data "vgamepad;vgamepad" --add-data "controller.html;." controller_app.py
+      - uses: actions/upload-artifact@v4
+        with: { name: PhoneController, path: dist/PhoneController.exe }
